@@ -56,6 +56,8 @@ def load_transactions(data_dir: str) -> pd.DataFrame:
         df = df.rename(columns={'約定価格/数量': '約定代金', '単価': '約定価格'})
         df = df.rename(columns={k: v for k, v in COLUMNS.items() if k in df.columns})
         frames.append(df)
+    if not frames:
+        raise FileNotFoundError(f'No CSV files found in {data_dir}/')
     combined = pd.concat(frames, ignore_index=True)
     combined['datetime'] = pd.to_datetime(combined['datetime'], format='%Y/%m/%d %H:%M:%S')
     for col in ('inc_qty', 'dec_qty', 'amount', 'unit_price', 'fee_qty'):
@@ -98,7 +100,8 @@ def get_jpy_price(currency: str, date: datetime, cache: dict) -> float | None:
             price = None
         else:
             print(f'  {currency}/JPY on {date_str}: {price:,.2f}')
-        cache[key] = price
+        if price is not None:
+            cache[key] = price
         time.sleep(0.2)
         return price
     except Exception as exc:
@@ -231,7 +234,10 @@ def calculate_taxes(df: pd.DataFrame) -> dict:
                         total_disposed += qty
 
             capital_gain = sum(d.gain_jpy for d in disposals)
-            qty_end = max(total_qty - total_disposed, 0.0)
+            raw_qty_end = total_qty - total_disposed
+            if raw_qty_end < -1e-9:
+                print(f'  WARNING: {currency} {year}: inventory went negative ({raw_qty_end:.8f}); check for untracked deposits')
+            qty_end = max(raw_qty_end, 0.0)
             cost_end = avg_unit_cost * qty_end
 
             had_activity = qty_acq > 0 or total_disposed > 0 or qty_start > 1e-12
@@ -371,7 +377,7 @@ def main():
     df = load_transactions(DATA_DIR)
     print(f'Loaded {len(df)} transactions ({df["datetime"].dt.year.nunique()} years)')
 
-    print('\nFetching missing JPY prices from CoinGecko...')
+    print('\nFetching missing JPY prices from CryptoCompare...')
     cache = load_cache()
     df = enrich_prices(df, cache)
     save_cache(cache)
