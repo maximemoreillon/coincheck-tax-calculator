@@ -252,6 +252,8 @@ def calculate_taxes(df: pd.DataFrame) -> dict:
 
         results[year] = {
             'currencies': year_results,
+            'total_proceeds': sum(r.total_proceeds for r in year_results.values()),
+            'total_cost_basis': sum(r.total_cost_basis for r in year_results.values()),
             'capital_gains': sum(r.capital_gain for r in year_results.values()),
             'staking_income': sum(r.staking_income for r in year_results.values()),
         }
@@ -285,6 +287,14 @@ def print_report(results: dict) -> None:
         print(f'\n  Capital gains / 譲渡益:    {data["capital_gains"]:>12,.0f} JPY')
         print(f'  Staking & airdrop income:  {data["staking_income"]:>12,.0f} JPY')
         print(f'  Total 雑所得:              {total:>12,.0f} JPY')
+
+        if total != 0:
+            jpy_in  = data['total_proceeds'] + data['staking_income']
+            jpy_exp = data['total_cost_basis']
+            print(f'\n  e-Tax  雑所得 → その他:')
+            print(f'    収入金額:  {jpy_in:>12,.0f} JPY  (sales {data["total_proceeds"]:,.0f} + staking {data["staking_income"]:,.0f})')
+            print(f'    必要経費:  {jpy_exp:>12,.0f} JPY')
+            print(f'    所得金額:  {total:>12,.0f} JPY')
 
         holdings = {c: r for c, r in cur_data.items() if r.qty_end > 1e-12}
         if holdings:
