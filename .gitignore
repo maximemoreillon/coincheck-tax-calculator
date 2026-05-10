@@ -1,0 +1,5 @@
+data/*
+*.csv
+.venv
+.env
+price_cache.json
